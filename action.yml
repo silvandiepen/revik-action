@@ -1,0 +1,67 @@
+name: Ask for a review in Revik
+description: Sends a built website to a person, and passes when they approve exactly that build.
+branding:
+  icon: check-circle
+  color: purple
+inputs:
+  key:
+    description: The agent key, from a secret.
+    required: true
+  folder:
+    description: The folder with the built website.
+    required: true
+  target:
+    description: What the approval is for, such as the name of the site.
+    required: true
+  question:
+    description: What the reviewer has to answer.
+  action:
+    description: What an approval permits. publish unless you say otherwise.
+  context:
+    description: What the reviewer needs to know.
+  entry:
+    description: The page it opens with. /index.html unless you say otherwise.
+  spa:
+    description: Set to true when every unknown address opens the entry page.
+  reviewer:
+    description: The ID of the member who decides.
+  wait:
+    description: How many minutes to wait for the decision. Without it the check fails until someone approves, and passes when you run it again.
+  github-token:
+    description: Writes the link on the pull request. Needs the permission pull-requests write.
+    default: ${{ github.token }}
+outputs:
+  review-id:
+    description: The review.
+    value: ${{ steps.send.outputs.review-id }}
+  version-id:
+    description: The version with this build.
+    value: ${{ steps.send.outputs.version-id }}
+  review-url:
+    description: Where a member of the workspace opens it.
+    value: ${{ steps.send.outputs.review-url }}
+  state:
+    description: approved, pending, changes_requested or rejected.
+    value: ${{ steps.send.outputs.state }}
+runs:
+  using: composite
+  steps:
+    - id: send
+      shell: bash
+      # Values go through the environment, so nothing in them can run as a command.
+      env:
+        REVIK_KEY: ${{ inputs.key }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        FOLDER: ${{ inputs.folder }}
+        TARGET: ${{ inputs.target }}
+        QUESTION: ${{ inputs.question }}
+        ACTION: ${{ inputs.action }}
+        CONTEXT: ${{ inputs.context }}
+        ENTRY: ${{ inputs.entry }}
+        ROUTING: ${{ inputs.spa == 'true' && 'spa' || 'static' }}
+        REVIEWER: ${{ inputs.reviewer }}
+        WAIT: ${{ inputs.wait }}
+      run: >-
+        node "$GITHUB_ACTION_PATH/revik.mjs" --folder="$FOLDER" --target="$TARGET"
+        --question="$QUESTION" --action="$ACTION" --context="$CONTEXT" --entry="$ENTRY"
+        --routing="$ROUTING" --reviewer="$REVIEWER" --wait="$WAIT"
